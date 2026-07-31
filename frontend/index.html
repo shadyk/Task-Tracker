@@ -143,6 +143,17 @@
         border-radius: 12px;
         padding: 12px;
         box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+        cursor: grab;
+      }
+
+      .task-card.dragging {
+        opacity: 0.7;
+        transform: rotate(2deg);
+      }
+
+      .column.drag-over {
+        border-color: var(--accent);
+        background: #e0f2fe;
       }
 
       .task-card h3 {
@@ -288,6 +299,7 @@
       const PRIORITY_ORDER = { High: 0, Medium: 1, Low: 2 };
       const tasks = [];
       let stateBanner = null;
+      let draggedTaskId = null;
 
       function ensureStateBanner() {
         if (!stateBanner) {
@@ -314,6 +326,10 @@
         }
       }
 
+      function getTaskById(taskId) {
+        return tasks.find((task) => task.id === taskId) || null;
+      }
+
       async function fetchTasks() {
         setBoardState("loading", "Loading tasks...");
 
@@ -338,6 +354,121 @@
           renderBoard(tasks);
           setBoardState("error", error.message || "Unable to load tasks.");
         }
+      }
+
+      function bindTaskCardEvents() {
+        document.querySelectorAll(".task-card").forEach((card) => {
+          card.setAttribute("draggable", "true");
+          card.addEventListener("dragstart", handleDragStart);
+          card.addEventListener("dragend", handleDragEnd);
+        });
+
+        document.querySelectorAll(".column").forEach((column) => {
+          column.addEventListener("dragover", handleColumnDragOver);
+          column.addEventListener("dragleave", handleColumnDragLeave);
+          column.addEventListener("drop", handleColumnDrop);
+        });
+      }
+
+      function handleDragStart(event) {
+        const taskId = event.currentTarget.dataset.taskId;
+        const task = getTaskById(taskId);
+        if (!task) {
+          return;
+        }
+
+        draggedTaskId = taskId;
+        event.dataTransfer?.setData("text/plain", taskId);
+        event.currentTarget.classList.add("dragging");
+      }
+
+      function handleDragEnd(event) {
+        event.currentTarget.classList.remove("dragging");
+        document.querySelectorAll(".column").forEach((column) => column.classList.remove("drag-over"));
+        draggedTaskId = null;
+      }
+
+      function handleColumnDragOver(event) {
+        if (!draggedTaskId) {
+          return;
+        }
+
+        event.preventDefault();
+        event.currentTarget.classList.add("drag-over");
+      }
+
+      function handleColumnDragLeave(event) {
+        if (event.currentTarget.contains(event.relatedTarget)) {
+          return;
+        }
+
+        event.currentTarget.classList.remove("drag-over");
+      }
+
+      async function handleColumnDrop(event) {
+        if (!draggedTaskId) {
+          return;
+        }
+
+        event.preventDefault();
+        const targetStatus = event.currentTarget.dataset.status;
+        const task = getTaskById(draggedTaskId);
+
+        if (!task || task.status === targetStatus) {
+          event.currentTarget.classList.remove("drag-over");
+          draggedTaskId = null;
+          return;
+        }
+
+        const previousStatus = task.status;
+        task.status = targetStatus;
+        renderBoard(tasks);
+        event.currentTarget.classList.remove("drag-over");
+
+        try {
+          const response = await fetch(`${BASE_URL}/tasks/${task.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ "status": targetStatus }),
+          });
+
+          if (!response.ok) {
+            task.status = previousStatus;
+            renderBoard(tasks);
+            const errorMessage = await getErrorMessage(response, `Server rejected the move to ${targetStatus}.`);
+            setBoardState("error", errorMessage);
+            return;
+          }
+
+          setBoardState("ready", "Board ready.");
+        } catch (error) {
+          task.status = previousStatus;
+          renderBoard(tasks);
+          setBoardState("error", error.message || "Unable to update task status. Please try again.");
+        } finally {
+          draggedTaskId = null;
+        }
+      }
+
+      async function getErrorMessage(response, fallbackMessage) {
+        try {
+          const errorBody = await response.json();
+          if (typeof errorBody?.detail === "string") {
+            return errorBody.detail;
+          }
+
+          if (Array.isArray(errorBody?.detail)) {
+            return errorBody.detail.map((entry) => entry.msg || entry).join(", ");
+          }
+
+          if (errorBody?.detail) {
+            return String(errorBody.detail);
+          }
+        } catch (error) {
+          console.error("Failed to parse error response:", error);
+        }
+
+        return fallbackMessage;
       }
 
       function renderBoard(taskList) {
@@ -381,6 +512,8 @@
           sortedTasks.forEach((task) => {
             const card = document.createElement("div");
             card.className = "task-card";
+            card.setAttribute("data-task-id", task.id);
+            card.setAttribute("draggable", "true");
             card.innerHTML = `
               <h3>${escapeHtml(task.title)}</h3>
               <p>${escapeHtml(task.description || "")}</p>
@@ -395,6 +528,8 @@
             list.appendChild(card);
           });
         });
+
+        bindTaskCardEvents();
       }
 
       function escapeHtml(value) {
