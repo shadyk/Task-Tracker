@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Task Tracker Kanban</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f4f7fb;
+        --surface: #ffffff;
+        --border: #d7e0ea;
+        --text: #1f2937;
+        --muted: #6b7280;
+        --accent: #2563eb;
+        --accent-soft: #dbeafe;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+
+      .page {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 24px;
+      }
+
+      .page-header {
+        margin-bottom: 24px;
+      }
+
+      .page-header h1 {
+        margin: 0 0 8px;
+        font-size: 1.9rem;
+      }
+
+      .page-header p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 1rem;
+      }
+
+      .board {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .board-state {
+        margin-bottom: 16px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: #f8fafc;
+        color: var(--text);
+      }
+
+      .board-state.loading {
+        background: var(--accent-soft);
+        border-color: #bfdbfe;
+        color: var(--accent);
+      }
+
+      .board-state.ready {
+        background: #f0fdf4;
+        border-color: #bbf7d0;
+        color: #166534;
+      }
+
+      .board-state.empty {
+        background: #f9fafb;
+        border-color: var(--border);
+        color: var(--muted);
+      }
+
+      .board-state.error {
+        background: #fef2f2;
+        border-color: #fecaca;
+        color: #b91c1c;
+      }
+
+      .retry-btn {
+        margin-left: 8px;
+        border: 0;
+        border-radius: 999px;
+        padding: 6px 10px;
+        background: var(--accent);
+        color: white;
+        cursor: pointer;
+      }
+
+      .empty-state {
+        color: var(--muted);
+        font-size: 0.95rem;
+        padding: 6px 0;
+      }
+
+      .column {
+        background: #eef3f8;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 16px;
+        min-height: 320px;
+      }
+
+      .column-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 12px;
+      }
+
+      .column-header h2 {
+        margin: 0;
+        font-size: 1rem;
+      }
+
+      .column-count {
+        background: rgba(15, 23, 42, 0.08);
+        color: var(--text);
+        border-radius: 999px;
+        padding: 4px 8px;
+        font-size: 0.85rem;
+      }
+
+      .task-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .task-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+      }
+
+      .task-card h3 {
+        margin: 0 0 8px;
+        font-size: 1rem;
+      }
+
+      .task-card p {
+        margin: 0 0 10px;
+        color: var(--text);
+        line-height: 1.4;
+      }
+
+      .task-meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 10px;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 999px;
+        padding: 4px 8px;
+        font-size: 0.76rem;
+        font-weight: 600;
+      }
+
+      .pill.priority-high {
+        background: #fee2e2;
+        color: #b91c1c;
+      }
+
+      .pill.priority-medium {
+        background: #fef3c7;
+        color: #92400e;
+      }
+
+      .pill.priority-low {
+        background: #dcfce7;
+        color: #166534;
+      }
+
+      .task-actions {
+        display: flex;
+        justify-content: flex-end;
+      }
+
+      .edit-btn {
+        border: 0;
+        border-radius: 999px;
+        padding: 8px 10px;
+        background: var(--accent-soft);
+        color: var(--accent);
+        cursor: pointer;
+        font-size: 0.9rem;
+      }
+
+      @media (max-width: 860px) {
+        .board {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header class="page-header">
+        <h1>Task Tracker Kanban</h1>
+        <p>Track work across planning, execution, and completion.</p>
+      </header>
+
+      <section class="board" aria-label="Task board">
+        <article class="column" data-status="ToDo">
+          <div class="column-header">
+            <h2>To Do</h2>
+            <span class="column-count">1</span>
+          </div>
+          <div class="task-list">
+            <div class="task-card">
+              <h3>Draft onboarding checklist</h3>
+              <p>Outline the first-week setup steps for new teammates.</p>
+              <div class="task-meta">
+                <span class="pill priority-high">High</span>
+                <span>Alice</span>
+              </div>
+              <div class="task-actions">
+                <button class="edit-btn" type="button">Edit</button>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="column" data-status="InProgress">
+          <div class="column-header">
+            <h2>In Progress</h2>
+            <span class="column-count">1</span>
+          </div>
+          <div class="task-list">
+            <div class="task-card">
+              <h3>Review project scope</h3>
+              <p>Confirm the main deliverables before implementation starts.</p>
+              <div class="task-meta">
+                <span class="pill priority-medium">Medium</span>
+                <span>Unassigned</span>
+              </div>
+              <div class="task-actions">
+                <button class="edit-btn" type="button">Edit</button>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="column" data-status="Done">
+          <div class="column-header">
+            <h2>Done</h2>
+            <span class="column-count">1</span>
+          </div>
+          <div class="task-list">
+            <div class="task-card">
+              <h3>Set up repository structure</h3>
+              <p>Created the initial folders and shared project files.</p>
+              <div class="task-meta">
+                <span class="pill priority-low">Low</span>
+                <span>Jordan</span>
+              </div>
+              <div class="task-actions">
+                <button class="edit-btn" type="button">Edit</button>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+    </main>
+    <script>
+      const BASE_URL = "http://localhost:8000";
+      const STATUS_ORDER = ["ToDo", "InProgress", "Done"];
+      const PRIORITY_ORDER = { High: 0, Medium: 1, Low: 2 };
+      const tasks = [];
+      let stateBanner = null;
+
+      function ensureStateBanner() {
+        if (!stateBanner) {
+          stateBanner = document.createElement("div");
+          stateBanner.className = "board-state";
+          const board = document.querySelector(".board");
+          board.parentNode.insertBefore(stateBanner, board);
+        }
+        return stateBanner;
+      }
+
+      function setBoardState(kind, message) {
+        const banner = ensureStateBanner();
+        banner.className = `board-state ${kind}`;
+
+        if (kind === "error") {
+          banner.innerHTML = `
+            <span>${escapeHtml(message)}</span>
+            <button class="retry-btn" type="button">Retry</button>
+          `;
+          banner.querySelector(".retry-btn").addEventListener("click", fetchTasks);
+        } else {
+          banner.textContent = message;
+        }
+      }
+
+      async function fetchTasks() {
+        setBoardState("loading", "Loading tasks...");
+
+        try {
+          const response = await fetch(`${BASE_URL}/tasks`);
+          if (!response.ok) {
+            throw new Error(`Request failed with status ${response.status}`);
+          }
+
+          const data = await response.json();
+          tasks.splice(0, tasks.length, ...data);
+
+          if (tasks.length === 0) {
+            renderBoard(tasks);
+            setBoardState("empty", "No tasks yet. Create a task to get started.");
+          } else {
+            renderBoard(tasks);
+            setBoardState("ready", "Board ready.");
+          }
+        } catch (error) {
+          console.error("Failed to load tasks:", error);
+          renderBoard(tasks);
+          setBoardState("error", error.message || "Unable to load tasks.");
+        }
+      }
+
+      function renderBoard(taskList) {
+        const grouped = {
+          ToDo: [],
+          InProgress: [],
+          Done: [],
+        };
+
+        taskList.forEach((task) => {
+          if (grouped[task.status]) {
+            grouped[task.status].push(task);
+          }
+        });
+
+        STATUS_ORDER.forEach((status) => {
+          const column = document.querySelector(`.column[data-status="${status}"]`);
+          const list = column.querySelector(".task-list");
+          const count = column.querySelector(".column-count");
+          const sortedTasks = grouped[status]
+            .slice()
+            .sort((left, right) => {
+              const priorityDelta = PRIORITY_ORDER[left.priority] - PRIORITY_ORDER[right.priority];
+              if (priorityDelta !== 0) {
+                return priorityDelta;
+              }
+              return left.id.localeCompare(right.id);
+            });
+
+          count.textContent = String(sortedTasks.length);
+          list.innerHTML = "";
+
+          if (sortedTasks.length === 0) {
+            const emptyMessage = document.createElement("div");
+            emptyMessage.className = "empty-state";
+            emptyMessage.textContent = "No tasks in this column.";
+            list.appendChild(emptyMessage);
+            return;
+          }
+
+          sortedTasks.forEach((task) => {
+            const card = document.createElement("div");
+            card.className = "task-card";
+            card.innerHTML = `
+              <h3>${escapeHtml(task.title)}</h3>
+              <p>${escapeHtml(task.description || "")}</p>
+              <div class="task-meta">
+                <span class="pill priority-${String(task.priority).toLowerCase()}">${escapeHtml(task.priority)}</span>
+                <span>${escapeHtml(task.assignee || "Unassigned")}</span>
+              </div>
+              <div class="task-actions">
+                <button class="edit-btn" type="button">Edit</button>
+              </div>
+            `;
+            list.appendChild(card);
+          });
+        });
+      }
+
+      function escapeHtml(value) {
+        return String(value)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#39;");
+      }
+
+      document.addEventListener("DOMContentLoaded", () => {
+        renderBoard([]);
+        fetchTasks();
+      });
+    </script>
+  </body>
+</html>
