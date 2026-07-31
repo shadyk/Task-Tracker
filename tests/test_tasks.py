@@ -131,6 +131,27 @@ def test_patch_same_status_returns_200_and_keeps_status(client: TestClient, crea
     assert r.json()["status"] == "ToDo"
 
 
+def test_patch_invalid_transition_done_to_todo_returns_422(client: TestClient):
+    r = client.post("/tasks", json={"title": "Completed task", "status": "Done"})
+    assert r.status_code == 201
+    task_id = r.json()["id"]
+
+    r = client.patch(f"/tasks/{task_id}", json={"status": "ToDo"})
+    assert r.status_code == 422
+    assert "Invalid status transition" in r.json()["detail"]
+
+
+def test_patch_empty_json_body_returns_200_and_leaves_task_unchanged(client: TestClient):
+    r = client.post("/tasks", json={"title": "Existing task"})
+    assert r.status_code == 201
+    task_id = r.json()["id"]
+
+    r = client.patch(f"/tasks/{task_id}", json={})
+    assert r.status_code == 200
+    assert r.json()["id"] == task_id
+    assert r.json()["title"] == "Existing task"
+
+
 # ---------------------------------------------------------------------------
 # DELETE /tasks/{id}
 # ---------------------------------------------------------------------------
