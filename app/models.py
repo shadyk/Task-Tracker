@@ -70,3 +70,20 @@ class TaskResponse(BaseModel):
     assignee: Optional[str]
     created_at: datetime
     updated_at: datetime
+
+
+class ActivityEntry(BaseModel):
+    """One activity log entry. Optional fields are only populated for specific event types:
+    - task_title: populated for 'created' and 'deleted' events.
+    - changed_fields: populated for 'updated' and 'status_changed' events.
+    - from_status / to_status: populated for 'status_changed' events only.
+    """
+
+    id: str
+    task_id: str
+    event_type: str  # "created" | "updated" | "status_changed" | "deleted"
+    timestamp: datetime
+    task_title: Optional[str] = None
+    changed_fields: Optional[list[str]] = None
+    from_status: Optional[TaskStatus] = None
+    to_status: Optional[TaskStatus] = None

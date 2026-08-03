@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app import storage
-from app.models import TaskCreate, TaskPriority, TaskResponse, TaskStatus, TaskUpdate
+from app.models import ActivityEntry, TaskCreate, TaskPriority, TaskResponse, TaskStatus, TaskUpdate
 from app.business_rules import validate_status_transition
 
 app = FastAPI(
@@ -79,6 +79,25 @@ def delete_task(task_id: str) -> None:
             status_code=404,
             detail=f"Task with id {task_id} not found",
         )
+
+
+@app.get("/activity", response_model=list[ActivityEntry], tags=["activity"])
+def list_activity() -> list[ActivityEntry]:
+    """Return all activity events, newest first."""
+    return storage.get_activity_log()
+
+
+@app.get("/tasks/{task_id}/activity", response_model=list[ActivityEntry], tags=["activity"])
+def get_task_activity(task_id: str) -> list[ActivityEntry]:
+    """Return activity events for a single task, newest first.
+    Returns 404 if the task does not exist (including deleted tasks).
+    """
+    if storage.get_task_by_id(task_id) is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Task with id {task_id} not found",
+        )
+    return storage.get_activity_by_task(task_id)
 
 
 @app.get("/health", tags=["meta"])
