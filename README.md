@@ -1,7 +1,7 @@
-# Task Tracker — Module 1
+# Task Tracker
 
-A learning project REST API built with Python and FastAPI.  
-Storage: JSON file on disk. No database, no authentication, no deployment required.
+A learning project REST API and Kanban frontend built with Python and FastAPI.
+Storage: in-memory (no database). No authentication, no deployment required.
 
 ---
 
@@ -10,26 +10,30 @@ Storage: JSON file on disk. No database, no authentication, no deployment requir
 ```
 task-tracker/
 ├── app/
-│   └── main.py          # FastAPI application and route definitions
-├── .env.example         # Environment variable template
-├── .gitignore
-├── README.md
-└── requirements.txt
+│   ├── main.py             # FastAPI app, all routes
+│   ├── models.py           # Pydantic models (Task, ActivityEntry)
+│   ├── storage.py          # In-memory storage + activity log
+│   └── business_rules.py   # Status transition validation
+├── frontend/
+│   └── index.html          # Kanban board UI (search, filters, activity log)
+├── tests/
+│   ├── conftest.py
+│   ├── test_tasks.py
+│   ├── test_activity.py
+│   └── test_search_filters.py
+├── docs/
+│   └── mid course/         # ADRs, user stories, verification, prompt log
+├── pytest.ini
+├── requirements.txt
+├── .env.example
+└── README.md
 ```
 
 ---
 
 ## Setup
 
-### 1. Clone or copy the project folder
-
-```bash
-# If using git
-git clone <your-repo-url>
-cd task-tracker
-```
-
-### 2. Create and activate a virtual environment
+### 1. Create and activate a virtual environment
 
 **macOS / Linux**
 ```bash
@@ -43,19 +47,13 @@ python -m venv venv
 .\venv\Scripts\Activate.ps1
 ```
 
-### 3. Install dependencies
+### 2. Install dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-After installation, lock the exact resolved versions:
-
-```bash
-pip freeze > requirements.txt
-```
-
-### 4. Create your local environment file
+### 3. Create your local environment file
 
 ```bash
 # macOS / Linux
@@ -65,58 +63,119 @@ cp .env.example .env
 Copy-Item .env.example .env
 ```
 
-Edit `.env` if you need a different port. The default is `8000`.
+The default port is `8000`. Edit `.env` if you need a different one.
 
 ---
 
-## Run the server
+## Run the Backend
 
 ```bash
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload
 ```
 
-The `--reload` flag restarts the server automatically when you save a file.  
-Stop the server with `Ctrl + C`.
+`--reload` restarts the server automatically on file save. Stop with `Ctrl + C`.
 
----
+Confirm it is running:
 
-## Test the /health endpoint
-
-**macOS / Linux**
 ```bash
 curl -s http://localhost:8000/health | python3 -m json.tool
 ```
 
-**Windows PowerShell**
-```powershell
-Invoke-RestMethod -Uri http://localhost:8000/health | ConvertTo-Json
-```
+Expected response:
 
-Expected response shape:
 ```json
 {
   "status": "ok",
-  "timestamp": "2026-07-23T10:00:00.000000+00:00"
+  "timestamp": "2026-08-05T10:00:00.000000+00:00"
 }
 ```
 
 ---
 
-## Interactive API docs (Swagger UI)
+## Open the Frontend
 
-Open your browser and navigate to:
+With the server running, open your browser and go to:
+
+```
+http://localhost:8000/frontend
+```
+
+The Kanban board loads immediately. From here you can:
+
+- **Create** a task with the "New Task" button
+- **Edit** a task by clicking Edit on any card
+- **Move** a task by dragging it between columns
+- **Search** by typing in the search box (matches title and description)
+- **Filter** by assignee, status, or priority using the dropdowns
+- **Clear** all active filters with the Clear button
+- **View** the Activity Log panel at the bottom of the page
+
+The interactive API docs (Swagger UI) are at:
 
 ```
 http://localhost:8000/docs
 ```
 
-FastAPI generates this automatically from your route definitions and Pydantic models.  
-The alternative ReDoc interface is available at `http://localhost:8000/redoc`.
+---
+
+## Run the Tests
+
+Make sure the virtual environment is active, then:
+
+```bash
+pytest
+```
+
+Run a specific test file:
+
+```bash
+pytest tests/test_tasks.py
+pytest tests/test_activity.py
+pytest tests/test_search_filters.py
+```
+
+Run with verbose output to see every test name:
+
+```bash
+pytest -v
+```
+
+Current suite: **66 tests, all passing.**
+
+| File | Tests | Coverage |
+|---|---|---|
+| `test_tasks.py` | 19 | CRUD routes, status transitions, validation |
+| `test_activity.py` | 22 | Activity log — create, update, status change, delete events |
+| `test_search_filters.py` | 24 | Free-text search, assignee filter, combined filters |
+| `test_frontend_*.py` | 2 | Drag-and-drop and modal smoke tests |
 
 ---
 
-## Module 1 scope
+## API Endpoints
 
-This skeleton intentionally excludes: CRUD endpoints, authentication, user accounts,
-database integration, Docker, cloud deployment, notifications, and real-time updates.
-These are addressed in later modules per ADR-001.
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/tasks` | List tasks. Optional: `?q=`, `?assignee=`, `?status=`, `?priority=` |
+| `POST` | `/tasks` | Create a task |
+| `GET` | `/tasks/{id}` | Get a single task |
+| `PATCH` | `/tasks/{id}` | Update a task (partial) |
+| `DELETE` | `/tasks/{id}` | Delete a task |
+| `GET` | `/activity` | Full activity log, newest first |
+| `GET` | `/tasks/{id}/activity` | Activity log for one task |
+| `GET` | `/health` | Service status check |
+
+---
+
+## Documentation
+
+All mid-course decisions and evidence are in `docs/mid course/`:
+
+| File | Contents |
+|---|---|
+| `1.original stories.md` | First-draft user stories |
+| `2.corrected stories.md` | Revised stories after review |
+| `3.reviewd corrected stories.md` | Final approved stories |
+| `4.ADR-002-midcourse-features.md` | Architecture decisions for both features |
+| `5.verification.md` | Test results, browser checks, bug fix evidence |
+| `6.prompt-log.md` | Every prompt and AI response, step by step |
+| `7.reflection.md` | Personal reflection on AI-assisted development |
