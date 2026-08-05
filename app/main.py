@@ -31,8 +31,10 @@ app.mount("/frontend", StaticFiles(directory=frontend_dir, html=True), name="fro
 def list_tasks(
     status: TaskStatus | None = None,
     priority: TaskPriority | None = None,
+    assignee: str | None = None,
+    q: str | None = None,
 ) -> list[TaskResponse]:
-    return storage.get_all_tasks(status=status, priority=priority)
+    return storage.get_all_tasks(status=status, priority=priority, assignee=assignee, q=q)
 
 
 @app.post("/tasks", response_model=TaskResponse, status_code=status.HTTP_201_CREATED, tags=["tasks"])

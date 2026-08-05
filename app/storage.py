@@ -64,12 +64,20 @@ def add_task(payload: TaskCreate) -> TaskResponse:
 def get_all_tasks(
     status: Optional[TaskStatus] = None,
     priority: Optional[TaskPriority] = None,
+    assignee: Optional[str] = None,
+    q: Optional[str] = None,
 ) -> list[TaskResponse]:
     tasks = list(_tasks.values())
     if status is not None:
         tasks = [t for t in tasks if t.status == status]
     if priority is not None:
         tasks = [t for t in tasks if t.priority == priority]
+    if assignee is not None:
+        needle = assignee.lower()
+        tasks = [t for t in tasks if t.assignee is not None and t.assignee.lower() == needle]
+    if q is not None:
+        needle = q.lower()
+        tasks = [t for t in tasks if needle in t.title.lower() or needle in (t.description or "").lower()]
     return tasks
 
 
