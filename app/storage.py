@@ -92,7 +92,10 @@ def update_task(task_id: str, payload: TaskUpdate) -> Optional[TaskResponse]:
     )
     _tasks[task_id] = updated
 
-    if "status" in updates:
+    status_actually_changed = "status" in updates and original_status != updated.status
+    non_status_fields = [k for k in updates if k != "status"]
+
+    if status_actually_changed:
         _log_event(
             task_id=task_id,
             event_type="status_changed",
@@ -100,12 +103,13 @@ def update_task(task_id: str, payload: TaskUpdate) -> Optional[TaskResponse]:
             from_status=original_status,
             to_status=updated.status,
         )
-    else:
+    elif non_status_fields:
         _log_event(
             task_id=task_id,
             event_type="updated",
-            changed_fields=list(updates.keys()),
+            changed_fields=non_status_fields,
         )
+    # status sent but value unchanged and no other fields → no log entry
 
     return updated
 

@@ -416,6 +416,117 @@
         display: block;
       }
 
+      /* ── Activity panel ─────────────────────────────────────────── */
+
+      .activity-panel {
+        margin-top: 28px;
+        border: 1px solid rgba(215, 227, 240, 0.9);
+        border-radius: 20px;
+        background: rgba(255, 255, 255, 0.85);
+        backdrop-filter: blur(12px);
+        box-shadow: var(--shadow-sm);
+        overflow: hidden;
+      }
+
+      .activity-header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .activity-header h2 {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 700;
+        flex: 1;
+      }
+
+      .activity-count {
+        background: var(--accent-soft);
+        color: var(--accent);
+        border-radius: 999px;
+        padding: 3px 9px;
+        font-size: 0.82rem;
+        font-weight: 700;
+      }
+
+      .activity-toggle {
+        padding: 6px 12px;
+        font-size: 0.85rem;
+      }
+
+      .activity-list {
+        padding: 10px 0;
+        max-height: 320px;
+        overflow-y: auto;
+      }
+
+      .activity-list.collapsed {
+        display: none;
+      }
+
+      .activity-entry {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 18px;
+        font-size: 0.9rem;
+        border-bottom: 1px solid rgba(215, 227, 240, 0.5);
+        transition: background 0.14s;
+      }
+
+      .activity-entry:last-child {
+        border-bottom: none;
+      }
+
+      .activity-entry:hover {
+        background: var(--bg-accent);
+      }
+
+      .activity-badge {
+        flex-shrink: 0;
+        border-radius: 999px;
+        padding: 3px 9px;
+        font-size: 0.74rem;
+        font-weight: 700;
+        min-width: 68px;
+        text-align: center;
+      }
+
+      .badge-created  { background: #dcfce7; color: #166534; }
+      .badge-updated  { background: #dbeafe; color: #1e40af; }
+      .badge-status   { background: var(--accent-soft); color: var(--accent-strong); }
+      .badge-deleted  { background: #fee2e2; color: #b91c1c; }
+
+      .activity-title {
+        font-weight: 600;
+        flex: 1;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .activity-detail {
+        color: var(--muted);
+        font-size: 0.85rem;
+        flex-shrink: 0;
+      }
+
+      .activity-time {
+        color: var(--muted);
+        font-size: 0.82rem;
+        flex-shrink: 0;
+        white-space: nowrap;
+      }
+
+      .activity-empty {
+        padding: 16px 18px;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+
       @media (max-width: 860px) {
         .page {
           padding: 20px 16px 28px;
@@ -508,6 +619,17 @@
             </div>
           </div>
         </article>
+      </section>
+
+      <section class="activity-panel" id="activity-panel" aria-label="Activity log">
+        <div class="activity-header">
+          <h2>Activity Log</h2>
+          <span class="activity-count" id="activity-count">0</span>
+          <button class="secondary-btn activity-toggle" id="activity-toggle" type="button">Hide</button>
+        </div>
+        <div class="activity-list" id="activity-list">
+          <div class="activity-empty">No activity yet.</div>
+        </div>
       </section>
     </main>
     <div class="modal-overlay" id="task-modal-overlay" data-modal="true">
@@ -742,6 +864,7 @@
             renderBoard(tasks);
             setBoardState("ready", "Board ready.");
           }
+          fetchActivity();
         } catch (error) {
           console.error("Failed to load tasks:", error);
           renderBoard(tasks);
@@ -834,6 +957,7 @@
           }
 
           setBoardState("ready", "Board ready.");
+          fetchActivity();
         } catch (error) {
           task.status = previousStatus;
           renderBoard(tasks);
@@ -936,6 +1060,70 @@
           .replaceAll("'", "&#39;");
       }
 
+      // ── Activity log ────────────────────────────────────────────────
+
+      function formatRelativeTime(isoString) {
+        const diff = Math.floor((Date.now() - new Date(isoString).getTime()) / 1000);
+        if (diff < 60)   return `${diff}s ago`;
+        if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+        if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+        return new Date(isoString).toLocaleDateString();
+      }
+
+      function activityBadge(eventType) {
+        const map = {
+          created:        { label: "Created",  cls: "badge-created" },
+          updated:        { label: "Updated",  cls: "badge-updated" },
+          status_changed: { label: "Status →", cls: "badge-status"  },
+          deleted:        { label: "Deleted",  cls: "badge-deleted" },
+        };
+        return map[eventType] || { label: eventType, cls: "badge-updated" };
+      }
+
+      function activityDetail(entry) {
+        if (entry.event_type === "status_changed") {
+          return `${entry.from_status} → ${entry.to_status}`;
+        }
+        if (entry.event_type === "updated" && entry.changed_fields?.length) {
+          return entry.changed_fields.join(", ");
+        }
+        return "";
+      }
+
+      function renderActivity(entries) {
+        const list  = document.getElementById("activity-list");
+        const count = document.getElementById("activity-count");
+        count.textContent = String(entries.length);
+
+        if (entries.length === 0) {
+          list.innerHTML = `<div class="activity-empty">No activity yet.</div>`;
+          return;
+        }
+
+        list.innerHTML = entries.map((entry) => {
+          const badge  = activityBadge(entry.event_type);
+          const detail = activityDetail(entry);
+          const title  = entry.task_title || `Task ${entry.task_id.slice(0, 8)}…`;
+          return `
+            <div class="activity-entry">
+              <span class="activity-badge ${badge.cls}">${badge.label}</span>
+              <span class="activity-title">${escapeHtml(title)}</span>
+              ${detail ? `<span class="activity-detail">${escapeHtml(detail)}</span>` : ""}
+              <span class="activity-time">${formatRelativeTime(entry.timestamp)}</span>
+            </div>`;
+        }).join("");
+      }
+
+      async function fetchActivity() {
+        try {
+          const response = await fetch(`${BASE_URL}/activity`);
+          if (!response.ok) return;
+          renderActivity(await response.json());
+        } catch (error) {
+          console.error("Failed to load activity:", error);
+        }
+      }
+
       document.addEventListener("DOMContentLoaded", () => {
         renderBoard([]);
         const newTaskButton = document.getElementById("new-task-btn");
@@ -958,6 +1146,13 @@
           }
         });
         form.addEventListener("submit", submitTaskForm);
+
+        document.getElementById("activity-toggle").addEventListener("click", () => {
+          const list = document.getElementById("activity-list");
+          const btn  = document.getElementById("activity-toggle");
+          const collapsed = list.classList.toggle("collapsed");
+          btn.textContent = collapsed ? "Show" : "Hide";
+        });
 
         fetchTasks();
       });
