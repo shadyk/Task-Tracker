@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm update -g @anthropic-ai/claude-code)",
+      "Bash(cd \"/Users/shadyk/Desktop/AI AUB/task-tracker\" && source .venv/bin/activate && pytest -v 2>&1)"
+    ]
+  }
+}
