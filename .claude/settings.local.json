@@ -2,7 +2,9 @@
   "permissions": {
     "allow": [
       "Bash(npm update -g @anthropic-ai/claude-code)",
-      "Bash(cd \"/Users/shadyk/Desktop/AI AUB/task-tracker\" && source .venv/bin/activate && pytest -v 2>&1)"
+      "Bash(cd \"/Users/shadyk/Desktop/AI AUB/task-tracker\" && source .venv/bin/activate && pytest -v 2>&1)",
+      "Bash(python3 -m py_compile app/main.py app/storage.py app/business_rules.py app/models.py)",
+      "Bash(pytest -q)"
     ]
   }
 }

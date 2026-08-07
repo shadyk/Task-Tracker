@@ -1,0 +1,40 @@
+# Secrets
+.env
+
+# Version control
+.git
+.gitignore
+
+# Virtual environments
+venv/
+.venv/
+
+# Python artifacts
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Tests and docs (not needed in image)
+tests/
+docs/
+pytest.ini
+
+# OS / editor
+.DS_Store
+*.swp
+.vscode/
+.claude/
+
+# Node (if ever added)
+node_modules/
+
+# Build artifacts
+*.egg-info/
+dist/
+build/
+
+# CI config (not needed in image)
+.github/
+CLAUDE.md
+README.md

@@ -9,6 +9,25 @@ VALID_TRANSITIONS: frozenset[tuple[TaskStatus, TaskStatus]] = frozenset({
 
 
 def validate_status_transition(current: TaskStatus, new: TaskStatus) -> None:
+    """Validate a task status transition, raising if it is not allowed.
+
+    A same-status transition (``current == new``) is always allowed as
+    a no-op. Otherwise the ``(current, new)`` pair must appear in
+    ``VALID_TRANSITIONS``: ToDo->InProgress, InProgress->Done, and
+    Done->InProgress.
+
+    Args:
+        current: The task's current status.
+        new: The requested new status.
+
+    Returns:
+        None.
+
+    Raises:
+        HTTPException: 422 Unprocessable Entity if ``(current, new)``
+            is not in ``VALID_TRANSITIONS`` and ``current != new``. The
+            error detail lists all allowed transitions.
+    """
     if current == new:
         return
 

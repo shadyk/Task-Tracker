@@ -45,6 +45,18 @@ def _log_event(
 # ---------------------------------------------------------------------------
 
 def add_task(payload: TaskCreate) -> TaskResponse:
+    """Create and store a new task, logging a "created" activity event.
+
+    Args:
+        payload: Validated task-creation data.
+
+    Returns:
+        TaskResponse: The stored task, with a generated ``id`` and
+        ``created_at``/``updated_at`` set to the current UTC time.
+
+    Raises:
+        None.
+    """
     now = datetime.now(timezone.utc)
     task = TaskResponse(
         id=str(uuid4()),
@@ -67,6 +79,26 @@ def get_all_tasks(
     assignee: Optional[str] = None,
     q: Optional[str] = None,
 ) -> list[TaskResponse]:
+    """Return stored tasks, optionally filtered.
+
+    Filters combine with AND logic. ``status`` and ``priority`` are
+    exact enum matches; ``assignee`` is a case-insensitive exact match
+    (tasks with ``assignee=None`` never match); ``q`` is a
+    case-insensitive substring match against title or description.
+
+    Args:
+        status: Exact-match filter on task status.
+        priority: Exact-match filter on task priority.
+        assignee: Case-insensitive exact match on assignee.
+        q: Case-insensitive substring match on title or description.
+
+    Returns:
+        list[TaskResponse]: Tasks matching all supplied filters, in
+        dict-iteration (insertion) order.
+
+    Raises:
+        None.
+    """
     tasks = list(_tasks.values())
     if status is not None:
         tasks = [t for t in tasks if t.status == status]
@@ -82,10 +114,48 @@ def get_all_tasks(
 
 
 def get_task_by_id(task_id: str) -> Optional[TaskResponse]:
+    """Look up a task by id.
+
+    Args:
+        task_id: The task's UUID string.
+
+    Returns:
+        Optional[TaskResponse]: The task, or None if no task with
+        ``task_id`` exists.
+
+    Raises:
+        None.
+    """
     return _tasks.get(task_id)
 
 
 def update_task(task_id: str, payload: TaskUpdate) -> Optional[TaskResponse]:
+    """Apply a partial update to a task and log the corresponding activity event.
+
+    Only fields explicitly set on ``payload`` are applied. If no fields
+    are set, the task is returned unchanged and no event is logged. If
+    ``status`` is among the changed fields and its value actually
+    differs from the task's current status, a single "status_changed"
+    event is logged (listing all changed field names) instead of an
+    "updated" event, even when other fields changed in the same
+    request. If ``status`` is sent but equals the current value, and no
+    other fields changed, no event is logged.
+
+    Note: This function does not itself validate status transitions;
+    that check happens in ``app.main.update_task`` before this function
+    is called.
+
+    Args:
+        task_id: The task's UUID string.
+        payload: Fields to update; unset fields are left unchanged.
+
+    Returns:
+        Optional[TaskResponse]: The updated task, or None if no task
+        with ``task_id`` exists.
+
+    Raises:
+        None.
+    """
     task = _tasks.get(task_id)
     if task is None:
         return None
@@ -123,6 +193,21 @@ def update_task(task_id: str, payload: TaskUpdate) -> Optional[TaskResponse]:
 
 
 def delete_task(task_id: str) -> bool:
+    """Remove a task from storage and log a "deleted" activity event.
+
+    The task's prior activity events remain in the global log after
+    deletion.
+
+    Args:
+        task_id: The task's UUID string.
+
+    Returns:
+        bool: True if a task was found and deleted, False if no task
+        with ``task_id`` existed.
+
+    Raises:
+        None.
+    """
     task = _tasks.get(task_id)
     if task is None:
         return False
@@ -137,12 +222,34 @@ def delete_task(task_id: str) -> bool:
 # ---------------------------------------------------------------------------
 
 def get_activity_log() -> list[ActivityEntry]:
-    """All events, newest first."""
+    """Return every activity log event across all tasks, newest first.
+
+    Returns:
+        list[ActivityEntry]: All events, sorted by timestamp descending.
+
+    Raises:
+        None.
+    """
     return sorted(_log, key=lambda e: e.timestamp, reverse=True)
 
 
 def get_activity_by_task(task_id: str) -> list[ActivityEntry]:
-    """Events for a single task, newest first."""
+    """Return activity log events for one task, newest first.
+
+    Does not check whether the task currently exists; events for
+    deleted tasks are still returned here (the 404-for-deleted-task
+    behavior is enforced by the caller, ``app.main.get_task_activity``).
+
+    Args:
+        task_id: The task's UUID string.
+
+    Returns:
+        list[ActivityEntry]: Matching events, sorted by timestamp
+        descending. Empty list if none match.
+
+    Raises:
+        None.
+    """
     return sorted(
         [e for e in _log if e.task_id == task_id],
         key=lambda e: e.timestamp,

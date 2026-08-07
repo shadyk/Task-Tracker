@@ -29,6 +29,18 @@ class TaskCreate(BaseModel):
     @field_validator("title")
     @classmethod
     def validate_title(cls, v: str) -> str:
+        """Strip and validate the task title.
+
+        Args:
+            v: The raw title value.
+
+        Returns:
+            str: The stripped title.
+
+        Raises:
+            ValueError: If the stripped title is empty, or exceeds 200
+                characters. Pydantic converts this to a 422 response.
+        """
         v = v.strip()
         if not v:
             raise ValueError("title cannot be blank")
@@ -49,6 +61,27 @@ class TaskUpdate(BaseModel):
     @field_validator("title")
     @classmethod
     def validate_title(cls, v: Optional[str]) -> Optional[str]:
+        """Strip and validate an updated task title, if provided.
+
+        [VERIFY] Under Pydantic v2 default field-validator behavior,
+        this validator only runs when ``title`` is explicitly present
+        in the input payload; the ``None`` default is not passed
+        through it unless ``validate_default=True`` is set (it is not,
+        here). Confirm this matches the intended distinction between
+        "title omitted from the PATCH body" (field untouched) and
+        "title explicitly set to null" (would hit the ``v is None``
+        branch below).
+
+        Args:
+            v: The raw title value, or None if not being changed.
+
+        Returns:
+            Optional[str]: None unchanged, or the stripped title.
+
+        Raises:
+            ValueError: If the stripped title is empty, or exceeds 200
+                characters. Pydantic converts this to a 422 response.
+        """
         if v is None:
             return v
         v = v.strip()
