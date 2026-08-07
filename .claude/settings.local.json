@@ -4,7 +4,11 @@
       "Bash(npm update -g @anthropic-ai/claude-code)",
       "Bash(cd \"/Users/shadyk/Desktop/AI AUB/task-tracker\" && source .venv/bin/activate && pytest -v 2>&1)",
       "Bash(python3 -m py_compile app/main.py app/storage.py app/business_rules.py app/models.py)",
-      "Bash(pytest -q)"
+      "Bash(pytest -q)",
+      "Bash(pytest -v)",
+      "Bash(pytest --version)",
+      "Bash(python3 -c \"import uvicorn, inspect; import click; from uvicorn.main import main as m; [print\\(p.name, p.default\\) for p in m.params if p.name=='port']\")",
+      "Bash(uvicorn --help)"
     ]
   }
 }
