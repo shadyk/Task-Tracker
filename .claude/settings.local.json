@@ -8,7 +8,12 @@
       "Bash(pytest -v)",
       "Bash(pytest --version)",
       "Bash(python3 -c \"import uvicorn, inspect; import click; from uvicorn.main import main as m; [print\\(p.name, p.default\\) for p in m.params if p.name=='port']\")",
-      "Bash(uvicorn --help)"
+      "Bash(uvicorn --help)",
+      "Bash(npx --version)",
+      "Bash(npm ls *)",
+      "Bash(npx --yes markdownlint-cli2 \"docs/**/*.md\")",
+      "Bash(awk 'NR==18' \"docs/mid course/1.original stories.md\")",
+      "Bash(xxd)"
     ]
   }
 }
