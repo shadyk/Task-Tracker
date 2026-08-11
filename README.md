@@ -179,3 +179,61 @@ All mid-course decisions and evidence are in `docs/mid course/`:
 | `5.verification.md` | Test results, browser checks, bug fix evidence |
 | `6.prompt-log.md` | Every prompt and AI response, step by step |
 | `7.reflection.md` | Personal reflection on AI-assisted development |
+
+---
+
+## Final Project
+Branch reviewed: final-project
+
+### What this submission demonstrates
+
+- Existing Task Tracker app still runs inside the intended course scope.
+
+- CI runs the pytest suite on push and/or pull request.
+
+- Docker image builds and runs with /health returning 200.
+
+- AI review, security, and ownership evidence is in docs/.
+
+### How to run locally
+
+```bash
+python3 -m venv venv
+source venv/bin/activate        # Windows: .\venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+cp .env.example .env            # Windows: Copy-Item .env.example .env
+uvicorn app.main:app --reload
+```
+
+Confirm it is running: `curl -s http://localhost:8000/health`
+Frontend: `http://localhost:8000/frontend` — Swagger UI: `http://localhost:8000/docs`
+
+### How to run tests
+
+```bash
+pytest -v
+```
+
+### How to run with Docker
+
+```bash
+docker build -t task-tracker .
+docker run -p 8000:8000 task-tracker
+curl -s http://localhost:8000/health
+```
+
+### Evidence files
+
+- docs/release-evidence.md
+
+- docs/final-ai-review.md
+
+- docs/ai-playbook.md
+
+### AI assistance summary
+
+AI helped draft or review: CI , Docker, docs , security , debugging.
+
+I verified the work by: tests , diff review , Docker , /health , manual scan.
+
+One AI suggestion I rejected or corrected: AI's own security pass (`docs/3.Securiyt Findings.md`) flagged SEC-04 (CORS `allow_credentials` config) and SEC-05 (mutable Docker base-image tag / unpinned pip) as real findings. On review (`docs/4.security review.md`) I reclassified both as Noise — no auth or cookies exist for CORS credentials to affect, and no dependency/container scan or deployment requirement backed the supply-chain concern — so I did not treat them as required fixes.
